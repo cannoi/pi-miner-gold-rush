@@ -1,9 +1,9 @@
-# Pi Miner Gold Rush
+# pi-miner-gold-rush
 
-Suggested app name: Pi Miner Gold Rush
-Suggested description: Trò chơi đào Pi ảo (virtual Pi points) mô phỏng Gold Miner cổ điển. Thu thập đồng Pi, hoàn thành level. Không có giao dịch thật.
+Suggested app name: pi-miner-gold-rush
+Suggested description: pi-miner-gold-rush: Upgrade existing GitHub app: cannoi/pi-miner-gold-rush
 
 Docker image:
-ghcr.io/OWNER/source:latest
+ghcr.io/cannoi/pi-miner-gold-rush:latest
 
 Do not install until this image address exists on GHCR.

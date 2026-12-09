@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/OWNER/source:latest
+    image: ghcr.io/cannoi/pi-miner-gold-rush:latest
     restart: unless-stopped
     labels:
       pi.ui.primary: "true"
@@ -8,3 +8,4 @@ services:
       - "127.0.0.1:32512:8080"
     environment:
       PORT: 8080
+      PI_VALIDATION_KEY: ${PI_VALIDATION_KEY}
