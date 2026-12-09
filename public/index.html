@@ -153,6 +153,30 @@
   https://github.com/HelloWorldTjy/gold-miner
   Virtual Pi points only — no real crypto mining or transfers.
 -->
+<!-- Full-Screen Splash / Welcome Overlay -->
+<div id="splashOverlay" style="position:fixed;inset:0;background:linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #1a1a2e 100%);z-index:9999;display:flex;align-items:center;justify-content:center;transition:opacity 0.6s ease;padding:20px;">
+  <div style="background:linear-gradient(145deg, #1e1b4b 0%, #312e81 100%);border:2px solid #F7931A;border-radius:20px;padding:32px 24px;width:100%;max-width:500px;text-align:center;box-shadow:0 15px 50px rgba(0,0,0,0.8);color:#fff;">
+    <div style="font-size:48px;margin-bottom:8px;">⛏️🪙</div>
+    <h1 style="color:#F7931A;font-size:26px;margin-bottom:10px;text-shadow:0 0 15px rgba(247,147,26,0.7);">PI MINER GOLD RUSH</h1>
+    <p style="color:#cbd5e1;font-size:14px;margin-bottom:20px;">Explore digital gold mines, hook valuable Pi crystals & gold nuggets, and upgrade your gear!</p>
+    
+    <!-- Simulated Pi QR & Login Box -->
+    <div style="background:rgba(0,0,0,0.35);border:1px dashed #F7931A;border-radius:12px;padding:16px;margin-bottom:20px;">
+      <p style="color:#F7931A;font-size:13px;font-weight:600;margin-bottom:10px;">📱 Pi Network Authentication & Wallet QR</p>
+      <div style="background:#fff;padding:10px;display:inline-block;border-radius:8px;margin-bottom:10px;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+        <div style="width:110px;height:110px;background:#111;display:flex;align-items:center;justify-content:center;color:#F7931A;font-size:11px;font-family:monospace;text-align:center;border-radius:4px;padding:4px;">PI QR CODE<br/>[Scan in Pi Browser]</div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:4px;">
+        <button id="splashPiLoginBtn" style="background:#F7931A;color:#1a1a2e;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;font-size:13px;">🔑 Pi Login / Auth</button>
+        <button id="splashGuestBtn" style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;font-size:13px;">👤 Guest Mode</button>
+      </div>
+      <p id="splashAuthStatus" style="font-size:12px;color:#a5b4fc;margin-top:8px;">Status: Ready to connect</p>
+    </div>
+
+    <button id="splashStartBtn" style="background:linear-gradient(90deg, #f59e0b, #d97706);color:#1a1a2e;border:none;width:100%;padding:14px;border-radius:12px;font-size:18px;font-weight:bold;cursor:pointer;box-shadow:0 6px 20px rgba(245,158,11,0.4);transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">🚀 Start Mining Pi</button>
+  </div>
+</div>
+
 <h1>⛏️ PI MINER GOLD RUSH ⛏️</h1>
 <div id="topBar">
   <button class="ctrl-btn" id="pi-login-btn" title="Pi Network Login">Đăng nhập Pi</button>
@@ -520,30 +544,81 @@
           });
         } catch (e) {
           console.warn('Pi SDK payment fallback:', e);
-          score -= currentCost;
-          item.level += 1;
-          if (item.id === 'hookSpeed') {
-            hook.retractSpeed = (hook.retractSpeed || 320) * 1.3;
-          } else if (item.id === 'strength') {
-            buffStrengthBonus += 1;
-          } else if (item.id === 'potion') {
-            restNeeded = Math.max(1.0, restNeeded - 0.5);
-          }
-          sfxCollect(50);
-          updateShopUI();
+          triggerFallbackQRPayment(item, currentCost);
         }
       } else {
-        score -= currentCost;
-        item.level += 1;
-        if (item.id === 'hookSpeed') {
-          hook.retractSpeed = (hook.retractSpeed || 320) * 1.3;
-        } else if (item.id === 'strength') {
-          buffStrengthBonus += 1;
-        } else if (item.id === 'potion') {
-          restNeeded = Math.max(1.0, restNeeded - 0.5);
+        triggerFallbackQRPayment(item, currentCost);
+      }
+
+      function triggerFallbackQRPayment(itemObj, costAmt) {
+        const qrModal = document.getElementById('qrPaymentModal');
+        const qrTextDisplay = document.getElementById('qrTextDisplay');
+        const qrInstructions = document.getElementById('qrInstructions');
+        const txidInput = document.getElementById('txidInput');
+        const qrCancelBtn = document.getElementById('qrCancelBtn');
+        const qrVerifyBtn = document.getElementById('qrVerifyBtn');
+
+        if (!qrModal) return;
+        qrModal.style.display = 'flex';
+        if (qrInstructions) qrInstructions.textContent = lang === 'vi' ? 'Quét mã QR thanh toán cho: ' + (itemObj.nameVi || itemObj.id) + ' (' + costAmt + ' Pi)' : 'Scan QR to pay for: ' + (itemObj.nameEn || itemObj.id) + ' (' + costAmt + ' Pi)';
+
+        fetch('/api/payments/intent', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ itemId: itemObj.id, amount: costAmt, memo: 'Pi Miner Shop: ' + itemObj.id })
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.qrData) {
+            if (qrTextDisplay) qrTextDisplay.textContent = data.qrData;
+          } else {
+            if (qrTextDisplay) qrTextDisplay.textContent = 'pi://pay?amount=' + costAmt + '&item=' + itemObj.id;
+          }
+        }).catch(() => {
+          if (qrTextDisplay) qrTextDisplay.textContent = 'pi://pay?amount=' + costAmt + '&item=' + itemObj.id;
+        });
+
+        if (qrCancelBtn) {
+          qrCancelBtn.onclick = () => { qrModal.style.display = 'none'; };
         }
-        sfxCollect(50);
-        updateShopUI();
+
+        if (qrVerifyBtn) {
+          qrVerifyBtn.onclick = async () => {
+            const txidVal = txidInput ? txidInput.value.trim() : '';
+            if (!txidVal || txidVal.length < 5) {
+              alert(lang === 'vi' ? 'Vui lòng nhập mã giao dịch TxID hợp lệ!' : 'Please enter a valid Transaction ID (TxID)!');
+              return;
+            }
+            try {
+              const res = await fetch('/api/payments/verify-txid', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ paymentId: 'qr_' + Date.now(), txid: txidVal })
+              });
+              const result = await res.json();
+              if (result.success) {
+                score -= costAmt;
+                itemObj.level += 1;
+                if (itemObj.id === 'hookSpeed') {
+                  hook.retractSpeed = (hook.retractSpeed || 320) * 1.3;
+                } else if (itemObj.id === 'strength') {
+                  buffStrengthBonus += 1;
+                } else if (itemObj.id === 'potion') {
+                  restNeeded = Math.max(1.0, restNeeded - 0.5);
+                }
+                sfxCollect(50);
+                updateShopUI();
+                qrModal.style.display = 'none';
+                if (txidInput) txidInput.value = '';
+                alert(lang === 'vi' ? 'Thanh toán thành công và đã xác thực TxID!' : 'Payment successful and TxID verified!');
+              } else {
+                alert(lang === 'vi' ? 'Xác thực thất bại: ' + (result.error || 'Lỗi không xác định') : 'Verification failed: ' + (result.error || 'Unknown error'));
+              }
+            } catch (err) {
+              alert(lang === 'vi' ? 'Lỗi kết nối xác thực TxID' : 'TxID verification network error');
+            }
+          };
+        }
       }
     } else {
       alert(lang === 'vi' ? 'Không đủ điểm Pi để mua vật phẩm này!' : 'Not enough Pi score to buy this item!');
@@ -557,6 +632,88 @@
     const piLoginBtn = document.getElementById('pi-login-btn');
     if (btnShop) btnShop.onclick = openShop;
     if (closeShopBtn) closeShopBtn.onclick = closeShop;
+
+    // Create fallback login & QR payment modal container dynamically if not present
+    let fallbackModalsContainer = document.getElementById('fallbackModalsContainer');
+    if (!fallbackModalsContainer) {
+      fallbackModalsContainer = document.createElement('div');
+      fallbackModalsContainer.id = 'fallbackModalsContainer';
+      fallbackModalsContainer.innerHTML = `
+        <div id="altLoginModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:150;align-items:center;justify-content:center;">
+          <div style="background:linear-gradient(145deg, #1e1b4b, #312e81);border:2px solid #F7931A;border-radius:16px;padding:24px;width:90%;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,0.7);color:#fff;">
+            <h3 style="color:#F7931A;margin-bottom:12px;font-size:20px;text-align:center;">👤 Đăng Nhập Cục Bộ / Local Login</h3>
+            <p style="font-size:13px;color:#cbd5e1;margin-bottom:14px;text-align:center;">Không tìm thấy Pi SDK. Nhập tên tài khoản của bạn để chơi và lưu điểm.</p>
+            <input type="text" id="altUsernameInput" placeholder="Nhập tên người dùng..." style="width:100%;padding:10px 14px;border-radius:8px;border:1px solid #F7931A;background:#0f0c29;color:#fff;margin-bottom:16px;font-size:15px;" />
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+              <button id="altLoginCancelBtn" style="background:#334155;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;">Hủy / Cancel</button>
+              <button id="altLoginSubmitBtn" style="background:#F7931A;color:#1a1a2e;border:none;padding:8px 20px;border-radius:8px;font-weight:bold;cursor:pointer;">Đăng Nhập / Login</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="qrPaymentModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:150;align-items:center;justify-content:center;">
+          <div style="background:linear-gradient(145deg, #1e1b4b, #312e81);border:2px solid #F7931A;border-radius:16px;padding:24px;width:90%;max-width:460px;box-shadow:0 10px 40px rgba(0,0,0,0.7);color:#fff;text-align:center;">
+            <h3 style="color:#F7931A;margin-bottom:10px;font-size:20px;">💳 Thanh Toán Mã QR / QR Payment</h3>
+            <p id="qrInstructions" style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">Quét mã QR bằng ví Pi hoặc trình giả lập để hoàn tất thanh toán.</p>
+            <div id="qrCodeBox" style="background:#fff;padding:12px;display:inline-block;border-radius:10px;margin-bottom:12px;">
+              <div id="qrTextDisplay" style="color:#000;font-family:monospace;font-size:11px;word-break:break-all;max-width:280px;max-height:100px;overflow:auto;">Loading QR...</div>
+            </div>
+            <div style="margin-bottom:12px;">
+              <input type="text" id="txidInput" placeholder="Nhập mã giao dịch TxID sau khi chuyển..." style="width:100%;padding:10px 14px;border-radius:8px;border:1px solid #F7931A;background:#0f0c29;color:#fff;font-size:14px;" />
+            </div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+              <button id="qrCancelBtn" style="background:#334155;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;">Đóng / Close</button>
+              <button id="qrVerifyBtn" style="background:#22D3EE;color:#1a1a2e;border:none;padding:8px 20px;border-radius:8px;font-weight:bold;cursor:pointer;">Xác Nhận TxID / Verify</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(fallbackModalsContainer);
+    }
+
+    // Create Pi login options modal container dynamically if not present
+    let piLoginOptionsModal = document.getElementById('piLoginOptionsModal');
+    if (!piLoginOptionsModal) {
+      piLoginOptionsModal = document.createElement('div');
+      piLoginOptionsModal.id = 'piLoginOptionsModal';
+      piLoginOptionsModal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:160;align-items:center;justify-content:center;';
+      piLoginOptionsModal.innerHTML = `
+        <div style="background:linear-gradient(145deg, #1e1b4b, #312e81);border:2px solid #F7931A;border-radius:16px;padding:24px;width:90%;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,0.7);color:#fff;text-align:center;">
+          <h3 style="color:#F7931A;margin-bottom:12px;font-size:20px;">🔐 Tùy Chọn Đăng Nhập Pi / Pi Login Options</h3>
+          <p style="font-size:13px;color:#cbd5e1;margin-bottom:18px;">Trình duyệt không phát hiện Pi SDK chính thức. Vui lòng chọn phương thức đăng nhập:</p>
+          <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:18px;">
+            <button id="piQrOptionBtn" style="background:linear-gradient(135deg, #22D3EE, #0284c7);color:#1a1a2e;border:none;padding:12px 16px;border-radius:8px;font-weight:bold;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;">📱 Quét Mã QR / Sandboxed QR Login</button>
+            <button id="piLocalOptionBtn" style="background:linear-gradient(135deg, #F7931A, #c26900);color:#1a1a2e;border:none;padding:12px 16px;border-radius:8px;font-weight:bold;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;">👤 Đăng Nhập Tên Người Dùng / Local Username Login</button>
+          </div>
+          <button id="piOptionsCloseBtn" style="background:#334155;color:#fff;border:none;padding:8px 20px;border-radius:8px;cursor:pointer;">Đóng / Close</button>
+        </div>
+      `;
+      document.body.appendChild(piLoginOptionsModal);
+
+      document.getElementById('piOptionsCloseBtn').onclick = () => {
+        piLoginOptionsModal.style.display = 'none';
+      };
+
+      document.getElementById('piLocalOptionBtn').onclick = () => {
+        piLoginOptionsModal.style.display = 'none';
+        const altModal = document.getElementById('altLoginModal');
+        if (altModal) altModal.style.display = 'flex';
+      };
+
+      document.getElementById('piQrOptionBtn').onclick = async () => {
+        piLoginOptionsModal.style.display = 'none';
+        // Trigger sandbox QR login intent
+        const qrModal = document.getElementById('qrPaymentModal');
+        const qrText = document.getElementById('qrTextDisplay');
+        const qrInst = document.getElementById('qrInstructions');
+        if (qrModal) {
+          if (qrInst) qrInst.textContent = lang === 'vi' ? 'Mã đăng nhập/thanh toán QR giả lập Pi Network:' : 'Pi Network simulated sandbox login QR code:';
+          if (qrText) qrText.textContent = 'pi://auth?clientId=pi-miner-gold-rush&redirect=sandbox&nonce=' + Date.now();
+          qrModal.style.display = 'flex';
+        }
+      };
+    }
+
     if (piLoginBtn) {
       piLoginBtn.onclick = async () => {
         if (window.Pi) {
@@ -568,7 +725,7 @@
             await fetch('/api/pi/auth', {
               method: 'POST',
               headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({ accessToken: authResult.accessToken, uid: authResult.user.uid })
+              body: JSON.stringify({ accessToken: authResult.accessToken, uid: authResult.user.uid, username: authResult.user.username })
             });
             alert(lang === 'vi' ? 'Đăng nhập Pi thành công: ' + authResult.user.username : 'Pi login successful: ' + authResult.user.username);
           } catch (err) {
@@ -576,10 +733,36 @@
             alert(lang === 'vi' ? 'Lỗi đăng nhập Pi (sandbox): ' + err.message : 'Pi login error (sandbox): ' + err.message);
           }
         } else {
-          alert(lang === 'vi' ? 'Pi SDK chưa sẵn sàng. Đang chạy chế độ mô phỏng.' : 'Pi SDK not loaded. Running in simulation mode.');
+          // Non-Pi browser: show modal with 2 options (QR scan / sandbox fallback login & Local username alternative login)
+          if (piLoginOptionsModal) {
+            piLoginOptionsModal.style.display = 'flex';
+          }
         }
       };
     }
+
+    const altLoginCancelBtn = document.getElementById('altLoginCancelBtn');
+    const altLoginSubmitBtn = document.getElementById('altLoginSubmitBtn');
+    const altModal = document.getElementById('altLoginModal');
+    if (altLoginCancelBtn && altModal) {
+      altLoginCancelBtn.onclick = () => { altModal.style.display = 'none'; };
+    }
+    if (altLoginSubmitBtn && altModal) {
+      altLoginSubmitBtn.onclick = async () => {
+        const inputEl = document.getElementById('altUsernameInput');
+        const uname = inputEl && inputEl.value.trim() ? inputEl.value.trim() : 'Miner_' + Math.floor(Math.random() * 9000 + 1000);
+        try {
+          await fetch('/api/pi/auth', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ accessToken: 'local_token_' + Date.now(), uid: 'local_' + uname, username: uname })
+          });
+        } catch (e) {}
+        altModal.style.display = 'none';
+        alert(lang === 'vi' ? 'Đăng nhập cục bộ thành công: ' + uname : 'Local profile login successful: ' + uname);
+      };
+    }
+
   });
 
   // ========== INIT ==========
@@ -1362,6 +1545,74 @@
       <button id="startBtn">${t('startBtn')}</button>`);
     document.getElementById('startBtn').onclick = () => { initSounds(); startGame(); };
   }
+
+  // Splash Screen Handlers
+  const splashOverlay = document.getElementById('splashOverlay');
+  const splashStartBtn = document.getElementById('splashStartBtn');
+  const splashPiLoginBtn = document.getElementById('splashPiLoginBtn');
+  const splashGuestBtn = document.getElementById('splashGuestBtn');
+  const splashAuthStatus = document.getElementById('splashAuthStatus');
+
+  let isAuthed = false;
+
+  if (splashPiLoginBtn) {
+    splashPiLoginBtn.onclick = async () => {
+      splashAuthStatus.textContent = 'Status: Connecting to Pi SDK...';
+      try {
+        if (window.Pi) {
+          const authResult = await window.Pi.authenticate(['username', 'payments'], (payment) => {
+            console.log('Incomplete payment found:', payment);
+          });
+          isAuthed = true;
+          splashAuthStatus.textContent = 'Status: Authenticated as ' + (authResult.user?.username || 'Pi User');
+        } else {
+          // Fallback simulation for non-Pi environment
+          setTimeout(() => {
+            isAuthed = true;
+            splashAuthStatus.textContent = 'Status: Simulated Pi Auth Successful (Sandbox)';
+          }, 600);
+        }
+      } catch (err) {
+        splashAuthStatus.textContent = 'Status: Auth fallback active (' + (err.message || 'guest mode ready') + ')';
+        isAuthed = true;
+      }
+    };
+  }
+
+  if (splashGuestBtn) {
+    splashGuestBtn.onclick = () => {
+      isAuthed = true;
+      splashAuthStatus.textContent = 'Status: Playing as Guest';
+    };
+  }
+
+  if (splashStartBtn) {
+    splashStartBtn.onclick = () => {
+      try {
+        localStorage.setItem('pi_miner_session', JSON.stringify({ authed: isAuthed, time: Date.now() }));
+      } catch(e) {}
+      if (splashOverlay) {
+        splashOverlay.style.opacity = '0';
+        setTimeout(() => {
+          splashOverlay.style.display = 'none';
+        }, 600);
+      }
+      initSounds();
+      startGame();
+    };
+  }
+
+  // Check existing session on load
+  try {
+    const savedSession = localStorage.getItem('pi_miner_session');
+    if (savedSession && splashOverlay) {
+      const parsed = JSON.parse(savedSession);
+      if (parsed && parsed.authed) {
+        isAuthed = true;
+        if (splashAuthStatus) splashAuthStatus.textContent = 'Status: Resumed Session (Authed)';
+      }
+    }
+  } catch(e) {}
 
   // Boot
   updateMuteBtn();

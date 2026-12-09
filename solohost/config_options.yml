@@ -1,6 +1,6 @@
 title: "pi-miner-gold-rush"
 eyebrow: SoloHost App
-description: "Pi Miner Gold Rush is an interactive idle mining simulation game built for the Pi ecosystem. Tap to mine gold, upgrade your mining equipment, and increase your yield over time. Enjoy a smooth, responsive web experience w"
+description: "Pi Miner Gold Rush is a fun, interactive mining adventure game designed for Pi Network enthusiasts. Explore digital gold mines, upgrade your mining rigs, and compete on the global leaderboard. Built for simple one-click "
 footer_hint: "Only enter required secrets (at most 2). Other settings use safe defaults."
 output_file: .env
 after_save: "Settings saved. Start the app from SoloHost."
