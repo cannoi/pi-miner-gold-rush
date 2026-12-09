@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PI MINER GOLD RUSH</title>
+<title>PI MINER GOLD RUSH - Nâng Cấp & Giải Trí Đầy Đủ</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -34,10 +34,25 @@
     justify-content: center;
   }
   .ctrl-btn {
-    background: rgba(30, 27, 75, 0.85);
-    border: 1px solid #F7931A;
+    background: linear-gradient(135deg, #242038 0%, #171527 100%);
+    border: 1px solid rgba(247, 147, 26, 0.6);
     color: #F7931A;
-    padding: 6px 12px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.15), inset 0 -2px 4px rgba(0, 0, 0, 0.6);
+    transition: all 0.15s ease;
+    font-weight: 600;
+  }
+  .ctrl-btn:hover {
+    background: linear-gradient(135deg, #302b52 0%, #1e1b38 100%);
+    border-color: #F7931A;
+    box-shadow: 0 6px 16px rgba(247, 147, 26, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.25), inset 0 -2px 4px rgba(0, 0, 0, 0.5);
+    transform: translateY(-1px);
+  }
+  .ctrl-btn:active {
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.8), 0 1px 2px rgba(255, 255, 255, 0.1);
+    transform: translateY(1px);
+  }
     border-radius: 8px;
     cursor: pointer;
     font-size: 13px;
@@ -130,7 +145,7 @@
     .ctrl-btn { padding: 5px 10px; font-size: 12px; }
   }
 </style>
-</head>
+<style>.paf-made-by{position:fixed;right:8px;bottom:8px;width:min(72px,12vw);max-width:12vw;height:auto;object-fit:contain;opacity:.5;background:transparent;padding:0;border:0;box-shadow:none;filter:none;pointer-events:none;z-index:30}</style></head>
 <body>
 <!--
   PI MINER GOLD RUSH
@@ -140,8 +155,34 @@
 -->
 <h1>⛏️ PI MINER GOLD RUSH ⛏️</h1>
 <div id="topBar">
+  <button class="ctrl-btn" id="pi-login-btn" title="Pi Network Login">Đăng nhập Pi</button>
   <button class="ctrl-btn" id="btnLang" title="Language / Ngôn ngữ">🌐 EN / VI</button>
   <button class="ctrl-btn" id="btnMute" title="Sound">🔊 Sound</button>
+  <button class="ctrl-btn" id="btnShop" title="Shop & Upgrades">🛒 Cửa hàng / Shop</button>
+</div>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<script>
+  try {
+    if (window.Pi) {
+      Pi.init({ version: '2.0', sandbox: true });
+    }
+  } catch (e) {
+    console.warn('Pi init notice:', e);
+  }
+</script>
+
+<div id="shopModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:linear-gradient(145deg, #1e1b4b, #312e81);border:2px solid #F7931A;border-radius:16px;padding:24px;width:90%;max-width:480px;box-shadow:0 10px 40px rgba(0,0,0,0.7);color:#fff;">
+    <h3 style="color:#F7931A;margin-bottom:12px;font-size:20px;text-align:center;">🛒 Cửa Hàng Nâng Cấp & Kho Đồ</h3>
+    <div id="shopContent" style="max-height:60vh;overflow-y:auto;padding-right:4px;">
+      <p style="font-size:14px;color:#cbd5e1;margin-bottom:10px;">Điểm Pi hiện tại: <span id="shopCoins" style="color:#F7931A;font-weight:bold;">0</span></p>
+      <div style="display:flex;flex-direction:column;gap:10px;" id="upgradeList">
+      </div>
+    </div>
+    <div style="text-align:right;margin-top:16px;">
+      <button id="closeShopBtn" style="background:#F7931A;color:#1a1a2e;border:none;padding:8px 20px;border-radius:8px;font-weight:bold;cursor:pointer;">Đóng / Close</button>
+    </div>
+  </div>
 </div>
 <div id="gameWrap">
   <canvas id="game" width="800" height="600"></canvas>
@@ -379,6 +420,167 @@
     updateLangBtn();
     if (gameState === 'menu') showStartScreen();
   }
+
+  // ========== SHOP & UPGRADES SYSTEM ==========
+  let shopItems = [
+    { id: 'hookSpeed', nameVi: 'Móc Câu Tốc Độ', nameEn: 'Fast Hook', price: 300, level: 0, maxLevel: 3, descVi: 'Tăng tốc độ thu hồi móc câu (+30%)', descEn: 'Faster hook retraction (+30%)' },
+    { id: 'strength', nameVi: 'Sức Mạnh Đào', nameEn: 'Extra Strength', price: 400, level: 0, maxLevel: 3, descVi: 'Giảm độ ì và mệt mỏi khi kéo vật nặng', descEn: 'Reduce fatigue from heavy items' },
+    { id: 'potion', nameVi: 'Bình Hồi Phục Nhanh', nameEn: 'Energy Potion', price: 200, level: 0, maxLevel: 3, descVi: 'Hồi phục thể lực nhanh hơn khi nghỉ ngơi', descEn: 'Faster recovery when resting' }
+  ];
+  let inventory = [];
+  let buffSpeedMultiplier = 1;
+  let buffStrengthBonus = 0;
+
+  function openShop() {
+    const modal = document.getElementById('shopModal');
+    if (modal) {
+      modal.style.display = 'flex';
+      updateShopUI();
+    }
+  }
+  function closeShop() {
+    const modal = document.getElementById('shopModal');
+    if (modal) {
+      modal.style.display = 'none';
+    }
+  }
+  function updateShopUI() {
+    const coinsEl = document.getElementById('shopCoins');
+    if (coinsEl) coinsEl.textContent = score;
+    const listEl = document.getElementById('upgradeList');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    shopItems.forEach(item => {
+      const itemDiv = document.createElement('div');
+      itemDiv.style.cssText = 'background:rgba(255,255,255,0.07);padding:10px 14px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(247,147,26,0.2);';
+      const titleName = lang === 'vi' ? item.nameVi : item.nameEn;
+      const descText = lang === 'vi' ? item.descVi : item.descEn;
+      const currentCost = item.price * (item.level + 1);
+      itemDiv.innerHTML = `<div>
+        <div style="font-weight:bold;color:#F7931A;font-size:15px;">${titleName} (Lv.${item.level}/${item.maxLevel})</div>
+        <div style="font-size:12px;color:#cbd5e1;">${descText}</div>
+        <div style="font-size:12px;color:#a78bfa;margin-top:2px;">Giá: ${currentCost} Pi</div>
+      </div>`;
+      const btn = document.createElement('button');
+      btn.textContent = lang === 'vi' ? 'Mua / Nâng cấp' : 'Buy / Upgrade';
+      btn.style.cssText = 'background:#F7931A;color:#1a1a2e;border:none;padding:6px 14px;border-radius:6px;font-weight:bold;cursor:pointer;';
+      if (item.level >= item.maxLevel) {
+        btn.textContent = lang === 'vi' ? 'Đã tối đa' : 'Max Level';
+        btn.disabled = true;
+        btn.style.background = '#475569';
+        btn.style.color = '#94a3b8';
+      } else {
+        btn.onclick = () => buyItem(item.id);
+      }
+      itemDiv.appendChild(btn);
+      listEl.appendChild(itemDiv);
+    });
+  }
+  function buyItem(id) {
+    const item = shopItems.find(i => i.id === id);
+    if (!item || item.level >= item.maxLevel) return;
+    const cost = item.price * (item.level + 1);
+    if (score >= cost) {
+      score -= cost;
+      item.level++;
+      inventory.push({ id: item.id, name: lang === 'vi' ? item.nameVi : item.nameEn, level: item.level });
+      // Integrate Pi payments flow for shop items
+      if (window.Pi) {
+        try {
+          const cost = currentCost;
+          Pi.createPayment({
+            amount: cost / 1000,
+            memo: 'Pi Miner Shop: ' + (lang === 'vi' ? item.nameVi : item.nameEn),
+            metadata: { itemId: item.id, cost }
+          }, {
+            onReadyForServerApproval: (paymentId) => {
+              fetch('/api/pi/payments/approve', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ paymentId }) });
+            },
+            onReadyForServerCompletion: (paymentId, txid) => {
+              fetch('/api/pi/payments/complete', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ paymentId, txid }) });
+              score -= currentCost;
+              item.level += 1;
+              if (item.id === 'hookSpeed') {
+                hook.retractSpeed = (hook.retractSpeed || 320) * 1.3;
+              } else if (item.id === 'strength') {
+                buffStrengthBonus += 1;
+              } else if (item.id === 'potion') {
+                restNeeded = Math.max(1.0, restNeeded - 0.5);
+              }
+              sfxCollect(50);
+              updateShopUI();
+            },
+            onCancel: (paymentId) => {
+              fetch('/api/pi/payments/incomplete', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ paymentId }) });
+            },
+            onError: (error, payment) => {
+              console.warn('Pi payment error:', error);
+              alert(lang === 'vi' ? 'Lỗi thanh toán Pi: ' + error.message : 'Pi payment error: ' + error.message);
+            }
+          });
+        } catch (e) {
+          console.warn('Pi SDK payment fallback:', e);
+          score -= currentCost;
+          item.level += 1;
+          if (item.id === 'hookSpeed') {
+            hook.retractSpeed = (hook.retractSpeed || 320) * 1.3;
+          } else if (item.id === 'strength') {
+            buffStrengthBonus += 1;
+          } else if (item.id === 'potion') {
+            restNeeded = Math.max(1.0, restNeeded - 0.5);
+          }
+          sfxCollect(50);
+          updateShopUI();
+        }
+      } else {
+        score -= currentCost;
+        item.level += 1;
+        if (item.id === 'hookSpeed') {
+          hook.retractSpeed = (hook.retractSpeed || 320) * 1.3;
+        } else if (item.id === 'strength') {
+          buffStrengthBonus += 1;
+        } else if (item.id === 'potion') {
+          restNeeded = Math.max(1.0, restNeeded - 0.5);
+        }
+        sfxCollect(50);
+        updateShopUI();
+      }
+    } else {
+      alert(lang === 'vi' ? 'Không đủ điểm Pi để mua vật phẩm này!' : 'Not enough Pi score to buy this item!');
+    }
+  }
+
+  // Wire shop and Pi login buttons
+  document.addEventListener('DOMContentLoaded', () => {
+    const btnShop = document.getElementById('btnShop');
+    const closeShopBtn = document.getElementById('closeShopBtn');
+    const piLoginBtn = document.getElementById('pi-login-btn');
+    if (btnShop) btnShop.onclick = openShop;
+    if (closeShopBtn) closeShopBtn.onclick = closeShop;
+    if (piLoginBtn) {
+      piLoginBtn.onclick = async () => {
+        if (window.Pi) {
+          try {
+            const scopes = ['username', 'payments'];
+            const authResult = await Pi.authenticate(scopes, (payment) => {
+              fetch('/api/pi/payments/incomplete', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ paymentId: payment.identifier }) });
+            });
+            await fetch('/api/pi/auth', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({ accessToken: authResult.accessToken, uid: authResult.user.uid })
+            });
+            alert(lang === 'vi' ? 'Đăng nhập Pi thành công: ' + authResult.user.username : 'Pi login successful: ' + authResult.user.username);
+          } catch (err) {
+            console.warn('Pi auth error:', err);
+            alert(lang === 'vi' ? 'Lỗi đăng nhập Pi (sandbox): ' + err.message : 'Pi login error (sandbox): ' + err.message);
+          }
+        } else {
+          alert(lang === 'vi' ? 'Pi SDK chưa sẵn sàng. Đang chạy chế độ mô phỏng.' : 'Pi SDK not loaded. Running in simulation mode.');
+        }
+      };
+    }
+  });
 
   // ========== INIT ==========
   function startGame() {
@@ -1169,6 +1371,6 @@
   requestAnimationFrame(loop);
 })();
 </script>
-<img class="paf-made-by" src="/made-by.png" alt="Made with App Builder — Pi SoloHost">
-</body>
+
+<img class="paf-made-by" src="/made-by.png" alt="Made with App Builder — Pi SoloHost" onerror="this.onerror=null;this.style.display='none'"></body>
 </html>
